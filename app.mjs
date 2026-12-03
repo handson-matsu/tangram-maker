@@ -1,6 +1,7 @@
 import { recordAccessOnce } from './access-counter.mjs';
 import { analyze, bounds, counts, definitions, path, requiredSets, shape, snap, square, types } from './geometry.mjs';
-import { artwork, fitParts, fitProblem, maxSingleScale, pack, pageSize, problemTile } from './print.mjs';
+import { artworkPaths, svgPath, fitParts, fitProblem, maxSingleScale, pack, pageSize, problemTile } from './print.mjs';
+import { makePdf } from './pdf-output.mjs';
 
 const $ = id => document.getElementById(id);
 const value = id => $(id).value;
@@ -240,17 +241,68 @@ window.addEventListener('keydown', event => {
 
 const escapeText = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-function sheet(page, label, tiles, scale, options, ruler, headings = []) {
-  const lines = headings.map(({ text, y, size, bold }) =>
-    `<text x="${page.x}" y="${y}" font-size="${size}" ${bold ? 'font-weight="700"' : ''}>${escapeText(text)}</text>`).join('');
-  const marks = ruler ? `<path d="M${page.x} ${page.height - 13}h50m0 -1.5v3m-50 -3v3" stroke="#222" stroke-width=".28" fill="none"/>
-    <text font-size="3" x="${page.x + 25}" y="${page.height - 15}" text-anchor="middle">50 mm</text>` : '';
+let printPages = [];
+let pdfUrl;
+
+function makeSheet(page, label, tiles, scale, options, ruler, headings = []) {
+  const labels = headings.map(heading => ({ ...heading, x: page.x }));
+  const rulerX = page.x, rulerY = page.height - 13;
+  const marks = ruler ? {
+    lines: [
+      [{ x: rulerX, y: rulerY }, { x: rulerX + 50, y: rulerY }],
+      ...[rulerX, rulerX + 50].map(x => [{ x, y: rulerY - 1.5 }, { x, y: rulerY + 1.5 }])
+    ], stroke: '#222', width: .28
+  } : null;
+  if (ruler) labels.push({ text: '50 mm', x: rulerX + 25, y: rulerY - 2, size: 3, centered: true });
+  return {
+    width: page.width, height: page.height, label, scale, labels, ruler: marks,
+    tiles: tiles.map(({ x, y, pieces }) => ({ x, y, paths: artworkPaths(pieces, options) }))
+  };
+}
+
+function sheetPreview(page) {
+  const labels = page.labels.map(({ text, x, y, size, bold, centered }) =>
+    `<text x="${x}" y="${y}" font-size="${size}" ${bold ? 'font-weight="700"' : ''}
+      ${centered ? 'text-anchor="middle"' : ''}>${escapeText(text)}</text>`).join('');
   return `<div class="sheet-page" style="--paper-width:${page.width}mm;--paper-height:${page.height}mm">
     <svg class="sheet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${page.width} ${page.height}"
     width="${page.width}mm" height="${page.height}mm" preserveAspectRatio="xMinYMin slice"
-    role="img" aria-label="${label}">
-    ${lines}${tiles.map(({ x, y, pieces }) => `<g transform="translate(${x} ${y}) scale(${scale})">${artwork(pieces, options)}</g>`).join('')}${marks}
+    role="img" aria-label="${page.label}">
+    ${page.tiles.map(({ x, y, paths }) => `<g transform="translate(${x} ${y}) scale(${page.scale})">${paths.map(svgPath).join('')}</g>`).join('')}
+    ${page.ruler ? svgPath(page.ruler) : ''}${labels}
     </svg></div>`;
+}
+
+function clearPdfLink() {
+  if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+  pdfUrl = null;
+  $('pdf-open').removeAttribute('href');
+  visible('pdf-open', false);
+  $('pdf-error').textContent = '';
+}
+
+function savePdf() {
+  try {
+    const blob = makePdf(printPages, {
+      jsPDF: globalThis.jspdf.jsPDF,
+      canvas: document.createElement('canvas'),
+      fontFamily: getComputedStyle($('sheets')).fontFamily,
+      title: project.title
+    });
+    clearPdfLink();
+    pdfUrl = URL.createObjectURL(blob);
+    $('pdf-open').href = pdfUrl;
+    visible('pdf-open', true);
+    const download = document.createElement('a');
+    download.href = pdfUrl;
+    download.download = `${project.title.replace(/[\\/:*?"<>|]/g, '_') || 'tangram'}.pdf`;
+    document.body.append(download);
+    download.click();
+    download.remove();
+  } catch (error) {
+    console.error(error);
+    $('pdf-error').textContent = 'PDFを作成できませんでした。画面を再読み込みしてお試しください。';
+  }
 }
 
 function updatePrint() {
@@ -281,7 +333,10 @@ function updatePrint() {
   $('percent-label').value = `${value('percent')}%`;
 
   function show(pages, message, warning = false) {
-    $('sheets').innerHTML = pages.join('');
+    clearPdfLink();
+    printPages = pages;
+    $('sheets').innerHTML = pages.map(sheetPreview).join('');
+    $('pdf-save').disabled = !pages.length;
     $('print').disabled = !pages.length;
     $('print-status').textContent = message;
     $('print-status').toggleAttribute('data-warning', warning);
@@ -329,16 +384,16 @@ function updatePrint() {
   const guides = checked('print-guides');
   if (includesProblem || includesAnswer) {
     const tile = problemTile(project.pieces, problemPage, geometryBox(project.pieces), scale);
-    if (includesProblem) pages.push(sheet(problemPage, '問題', [tile], scale,
+    if (includesProblem) pages.push(makeSheet(problemPage, '問題', [tile], scale,
       { silhouette: true, gray: Number(value('gray')), guides }, ruler, headings));
-    if (includesAnswer) pages.push(sheet(problemPage, '解答', [tile], scale, { guides }, ruler, [
+    if (includesAnswer) pages.push(makeSheet(problemPage, '解答', [tile], scale, { guides }, ruler, [
       ...headings, { text: '解答', y: page.height - 5, size: 3.2 }
     ]));
   }
   if (includesParts) {
     const packing = pack(page, scale, sets, layout, !linked && value('sizing') === 'pages' ? limit : Infinity);
     if (!packing) return show([], '用紙に収まりません。縮尺を小さくするか、配置を変更してください。', true);
-    packing.forEach((tiles, i) => pages.push(sheet(page, `パーツ ${i + 1}ページ`, tiles, scale, { guides }, ruler)));
+    packing.forEach((tiles, i) => pages.push(makeSheet(page, `パーツ ${i + 1}ページ`, tiles, scale, { guides }, ruler)));
   }
   const fewer = includesParts && linked && sets < numberOfSets;
   show(pages, `A4 ${pages.length}枚 ／ 小三角形の直角辺 ${(scale * Math.SQRT2).toFixed(2)} mm。${scaleNote}${fewer ? '　印刷するセット数が問題に必要な数を下回っています。' : ''}`, fewer);
@@ -361,6 +416,7 @@ on('back', 'click', () => {
   $('open-print').focus();
 });
 on('print-controls', 'input', updatePrint);
+on('pdf-save', 'click', savePdf);
 on('print', 'click', () => window.print());
 window.addEventListener('beforeprint', () => {
   if ($('print-view').hidden) openPrint();

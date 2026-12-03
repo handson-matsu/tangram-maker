@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { analyze, bounds, counts, relation, requiredSets, shape, sharedEdges, snap, square } from '../geometry.mjs';
-import { artwork, fitParts, fitProblem, pack, pageSize, problemTile } from '../print.mjs';
+import { artworkPaths, svgPath, fitParts, fitProblem, pack, pageSize, problemTile } from '../print.mjs';
 import { unionLoops } from '../union.mjs';
 
 const area = p => Math.abs(p.reduce((sum, a, i) => {
@@ -135,6 +135,8 @@ test('パーツのみで10セットを1枚に詰め、固定寸法では複数�
   }
 });
 
+const artwork = (pieces, options) => artworkPaths(pieces, options).map(svgPath).join('');
+
 test('シルエットは単一の塗りパスで、分割線を選択できる', () => {
   const p = square();
   const fill = artwork(p, { silhouette: true, gray: 155 });
@@ -145,7 +147,7 @@ test('シルエットは単一の塗りパスで、分割線を選択できる',
   const problem = artwork(p, { silhouette: true, guides: true });
   assert.equal((problem.match(/stroke-width="/g) ?? []).length, 1);
   assert.doesNotMatch(problem, /stroke-dasharray/);
-  assert.match(artwork(p, { guides: true }), /stroke-width="\.65" stroke-dasharray="2 2"/);
+  assert.match(artwork(p, { guides: true }), /stroke-width="0\.65"\s+stroke-dasharray="2 2"/);
   assert.doesNotMatch(artwork(p), /stroke-dasharray/);
 });
 

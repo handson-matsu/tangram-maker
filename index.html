@@ -91,8 +91,11 @@
             </div>
           </div>
           <p id="print-status" role="status"></p>
-          <button id="print" class="primary wide">印刷・PDF保存</button>
-          <small>印刷画面では「倍率 100%」「ヘッダーとフッターなし」を選んでください。</small>
+          <button id="pdf-save" class="primary wide" disabled>PDFを保存</button>
+          <a id="pdf-open" target="_blank" rel="noopener" hidden>生成したPDFを開く</a>
+          <p id="pdf-error" role="status"></p>
+          <button id="print" class="wide" disabled>ブラウザで印刷</button>
+          <small>PDFを印刷する場合は「実際のサイズ」または「倍率 100%」を選んでください。</small>
         </aside>
         <div class="preview-wrap">
           <h2>印刷プレビュー</h2>
@@ -101,6 +104,7 @@
       </section>
     </main>
   </div>
+  <script defer src="./vendor/jspdf.umd.min.js"></script>
   <script type="module" src="./app.mjs"></script>
 </body>
 </html>

@@ -74,7 +74,10 @@ main { max-width: 1370px; margin: auto; padding: 22px 20px 36px; }
 .print-settings > button:first-child { justify-self: start; }
 fieldset { border: 1px solid #d8e2db; border-radius: 8px; min-width: 0; padding: 10px; font-size: .9rem; }
 legend { padding-inline: 5px; font-weight: 700; }
-#print-status { font-size: .86rem; }
+#print-status, #pdf-open, #pdf-error { font-size: .86rem; }
+#pdf-open { color: #295e49; }
+#pdf-error { color: #9a302b; }
+#pdf-error:empty { display: none; }
 .preview-wrap { min-width: 0; }
 #sheets { display: grid; justify-items: center; gap: 16px; margin-top: 12px; }
 .sheet-page { width: min(100%, var(--paper-width)); }

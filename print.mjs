@@ -106,28 +106,33 @@ export function fitParts(page, sets, layout, limit) {
 export const fitProblem = (page, box) =>
   Math.min((page.w - 2 * inset) / box.w, (page.h - 2 * inset) / box.h);
 
-export function artwork(pieces, { silhouette = false, gray = 155, guides = false } = {}) {
+export function artworkPaths(pieces, { silhouette = false, gray = 155, guides = false } = {}) {
   const forms = pieces.map(shape);
   const polygons = forms.map(form => form.polygon);
   const hints = guides ? forms.flatMap(form => form.guides) : [];
+  const paths = [];
   if (silhouette) {
-    const outline = unionLoops(polygons).map(loop => path(loop)).join('');
+    paths.push({ lines: unionLoops(polygons), closed: true, fill: `rgb(${gray},${gray},${gray})`, evenOdd: true });
     if (guides) hints.push(...sharedEdges(polygons));
-    const lines = hints.map(line => path(line, false)).join('');
-    const color = `rgb(${gray},${gray},${gray})`;
-    return `<path fill="${color}" fill-rule="evenodd" d="${outline}"/>${lines ? guidePath(lines, gray > 150 ? '#444' : '#fff', false) : ''}`;
+  } else {
+    paths.push({ lines: polygons, closed: true, fill: '#fff' });
   }
-  const outline = polygons.map(polygon => path(polygon)).join('');
-  const lines = hints.map(line => path(line, false)).join('');
-  return `<path fill="#fff" d="${outline}"/>${lines ? guidePath(lines, '#666', true) : ''}
-    <path d="${outline}" fill="none" stroke="#151515" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+  if (hints.length) paths.push({
+    lines: hints, stroke: silhouette && gray <= 150 ? '#fff' : silhouette ? '#444' : '#666',
+    width: .65, dash: silhouette ? null : [2, 2], fixedStroke: true, round: true
+  });
+  if (!silhouette) paths.push({ lines: polygons, closed: true, stroke: '#151515', width: 1, fixedStroke: true, round: true });
+  return paths;
 }
 
-function guidePath(lines, color, dashed) {
-  return `<path d="${lines}" fill="none" stroke="${color}" stroke-width=".65" ${dashed ? 'stroke-dasharray="2 2"' : ''}
-    stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+export function svgPath({ lines, closed = false, fill = 'none', evenOdd, stroke, width, dash, fixedStroke, round }) {
+  return `<path d="${lines.map(line => path(line, closed)).join('')}" fill="${fill}"
+    ${evenOdd ? 'fill-rule="evenodd"' : ''}
+    ${stroke ? `stroke="${stroke}" stroke-width="${width}"` : ''}
+    ${dash ? `stroke-dasharray="${dash.join(' ')}"` : ''}
+    ${fixedStroke ? 'vector-effect="non-scaling-stroke"' : ''}
+    ${round ? 'stroke-linecap="round" stroke-linejoin="round"' : ''}/>`;
 }
-
 export function problemTile(pieces, page, box, scale) {
   return { pieces, x: page.x + (page.w - box.w * scale) / 2 - box.x * scale,
     y: page.y + (page.h - box.h * scale) / 2 - box.y * scale };
