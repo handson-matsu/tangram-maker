@@ -30,6 +30,7 @@
             <p id="set-notice" role="status"></p>
             <div id="palette"></div>
             <button id="add-square" class="wide">正方形セットを追加</button>
+            <div class="piece-colors" id="editor-colors"></div>
             <div class="checks">
               <label><input id="snap" type="checkbox" checked> 頂点・辺にスナップ</label>
               <label><input id="editor-guides" type="checkbox"> 小三角形の分割線</label>
@@ -77,6 +78,7 @@
               <label id="gray-row" class="field">シルエットの明るさ<input id="gray" type="range" min="35" max="225" value="155"></label>
             </fieldset>
             <fieldset id="parts-options"><legend>パーツ</legend>
+              <div class="piece-colors" id="print-colors"></div>
               <label class="field">配置<select id="layout"><option value="square">正方形セット</option><option value="individual">個別ピース</option></select></label>
               <label class="field" id="part-sets-row">印刷するセット数<input id="part-sets" type="number" min="1" step="1" placeholder="自動"></label>
               <label id="parts-scale-row"><input type="checkbox" id="linked" checked> 問題と同じ縮尺</label>

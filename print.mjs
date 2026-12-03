@@ -1,4 +1,5 @@
 import { bounds, path, shape, sharedEdges, square } from './geometry.mjs';
+import { pieceFill } from './piece-colors.mjs';
 import { unionLoops } from './union.mjs';
 
 const margin = 10;
@@ -45,7 +46,7 @@ function squarePacking(page, scale, sets, limit) {
     const amount = Math.min(remaining, columns * rows);
     for (let i = 0; i < amount; i++) {
       tiles.push({ x: page.x + inset + (i % columns) * stride,
-        y: page.y + inset + Math.floor(i / columns) * stride, pieces: square() });
+        y: page.y + inset + Math.floor(i / columns) * stride, pieces: square(), set: sets - remaining + i });
     }
     pages.push(tiles);
   }
@@ -81,7 +82,7 @@ export function pack(page, scale, sets, layout, limit = Infinity) {
       pages[index] ??= { tiles: [] };
       pages[index].free = prune(free.flatMap(rect => splitFree(rect, used)));
       pages[index].tiles.push({ x: used.x - scale * variant.box.x,
-        y: used.y - scale * variant.box.y, pieces: [variant.piece] });
+        y: used.y - scale * variant.box.y, pieces: [variant.piece], set: n });
     }
   }
   return pages.map(({ tiles }) => tiles);
@@ -106,7 +107,7 @@ export function fitParts(page, sets, layout, limit) {
 export const fitProblem = (page, box) =>
   Math.min((page.w - 2 * inset) / box.w, (page.h - 2 * inset) / box.h);
 
-export function artworkPaths(pieces, { silhouette = false, gray = 155, guides = false } = {}) {
+export function artworkPaths(pieces, { silhouette = false, gray = 155, guides = false, coloring, set } = {}) {
   const forms = pieces.map(shape);
   const polygons = forms.map(form => form.polygon);
   const hints = guides ? forms.flatMap(form => form.guides) : [];
@@ -115,10 +116,16 @@ export function artworkPaths(pieces, { silhouette = false, gray = 155, guides = 
     paths.push({ lines: unionLoops(polygons), closed: true, fill: `rgb(${gray},${gray},${gray})`, evenOdd: true });
     if (guides) hints.push(...sharedEdges(polygons));
   } else {
-    paths.push({ lines: polygons, closed: true, fill: '#fff' });
+    const byColor = new Map();
+    polygons.forEach((polygon, i) => {
+      const fill = pieceFill({ id: pieces[i].id, set }, coloring);
+      if (!byColor.has(fill)) byColor.set(fill, []);
+      byColor.get(fill).push(polygon);
+    });
+    for (const [fill, lines] of byColor) paths.push({ lines, closed: true, fill });
   }
   if (hints.length) paths.push({
-    lines: hints, stroke: silhouette && gray <= 150 ? '#fff' : silhouette ? '#444' : '#666',
+    lines: hints, stroke: silhouette && gray <= 150 ? '#fff' : silhouette ? '#444' : coloring && coloring.mode !== 'white' ? '#595959' : '#666',
     width: .65, dash: silhouette ? null : [2, 2], fixedStroke: true, round: true
   });
   if (!silhouette) paths.push({ lines: polygons, closed: true, stroke: '#151515', width: 1, fixedStroke: true, round: true });

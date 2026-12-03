@@ -1,6 +1,7 @@
 import { recordAccessOnce } from './access-counter.mjs';
 import { analyze, bounds, counts, definitions, path, requiredSets, shape, snap, square, types } from './geometry.mjs';
 import { artworkPaths, svgPath, fitParts, fitProblem, maxSingleScale, pack, pageSize, problemTile } from './print.mjs';
+import { colors, nextPieceSet, pieceFill } from './piece-colors.mjs';
 import { makePdf } from './pdf-output.mjs';
 
 const $ = id => document.getElementById(id);
@@ -15,6 +16,31 @@ let project = { title: '', maxSets: 1, pieces: [] };
 let selected = null;
 let drag = null;
 const past = [], future = [];
+
+let coloring = { mode: 'white', single: 0 };
+const colorModes = [
+  ['white', '白'], ['single', '単色'], ['type', 'ピースの種類ごと'], ['set', 'セットごと']
+];
+
+for (const id of ['editor-colors', 'print-colors']) {
+  $(id).innerHTML = `<label class="field">パーツの色<select data-mode>
+    ${colorModes.map(([mode, name]) => `<option value="${mode}">${name}</option>`).join('')}
+    </select></label>
+    <label class="field" data-single-row hidden>単色の色<select data-single>
+    ${colors.map(({ name }, index) => `<option value="${index}">${name}</option>`).join('')}
+    </select></label>`;
+  on(id, 'input', () => {
+    const control = $(id);
+    coloring = { mode: control.querySelector('[data-mode]').value, single: Number(control.querySelector('[data-single]').value) };
+    for (const group of document.querySelectorAll('.piece-colors')) {
+      group.querySelector('[data-mode]').value = coloring.mode;
+      group.querySelector('[data-single]').value = coloring.single;
+      group.querySelector('[data-single-row]').hidden = coloring.mode !== 'single';
+    }
+    if ($('print-view').hidden) renderBoard(project.pieces);
+    else updatePrint();
+  });
+}
 
 const paletteButtons = types.map(({ name }, type) => {
   const id = definitions.findIndex(d => d.type === type);
@@ -53,11 +79,12 @@ function renderBoard(pieces) {
   board.innerHTML = order.map(i => {
     const { polygon, guides } = forms[i];
     const outline = path(polygon);
+    const fill = pieceFill(pieces[i], coloring);
     const classes = ['piece-outline', analysis.overlapping.has(i) ? 'overlap' : '', i === selected ? 'selected' : ''];
     return `<g data-index="${i}">
       ${i === selected && !analysis.overlapping.has(i) ? `<path class="selection" d="${outline}" vector-effect="non-scaling-stroke"/>` : ''}
-      <path class="${classes.join(' ')}" d="${outline}" vector-effect="non-scaling-stroke"/>
-      ${checked('editor-guides') && guides.length ? `<path d="${guides.map(line => path(line, false)).join('')}" fill="none" stroke="#7d837f" stroke-width="1" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" pointer-events="none"/>` : ''}
+      <path class="${classes.join(' ')}" d="${outline}" fill="${fill}" vector-effect="non-scaling-stroke"/>
+      ${checked('editor-guides') && guides.length ? `<path d="${guides.map(line => path(line, false)).join('')}" fill="none" stroke="${fill === '#fff' ? '#7d837f' : '#595959'}" stroke-width="1" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" pointer-events="none"/>` : ''}
     </g>`;
   }).join('');
   visible('empty', !pieces.length);
@@ -115,8 +142,9 @@ function addPieces(additions) {
     if (occupied.every(b => x + box.w + .35 <= b.x || b.x + b.w + .35 <= x ||
       y + box.h + .35 <= b.y || b.y + b.h + .35 <= y)) slot = { x, y };
   }
+  const set = nextPieceSet(project.pieces, additions.length === 1 ? definitions[additions[0].id].type : undefined);
   const pieces = [...project.pieces, ...additions.map(p => ({
-    ...p, x: slot.x + p.x - box.x, y: slot.y + p.y - box.y
+    ...p, set, x: slot.x + p.x - box.x, y: slot.y + p.y - box.y
   }))];
   selected = pieces.length - 1;
   commit({ ...project, pieces }, { fit: true });
@@ -256,7 +284,7 @@ function makeSheet(page, label, tiles, scale, options, ruler, headings = []) {
   if (ruler) labels.push({ text: '50 mm', x: rulerX + 25, y: rulerY - 2, size: 3, centered: true });
   return {
     width: page.width, height: page.height, label, scale, labels, ruler: marks,
-    tiles: tiles.map(({ x, y, pieces }) => ({ x, y, paths: artworkPaths(pieces, options) }))
+    tiles: tiles.map(({ x, y, pieces, set }) => ({ x, y, paths: artworkPaths(pieces, { ...options, set }) }))
   };
 }
 
@@ -325,6 +353,7 @@ function updatePrint() {
   visible('gray-row', includesProblem);
   visible('parts-options', includesParts || linked);
   visible('part-sets-row', includesParts);
+  visible('print-colors', includesParts);
   visible('parts-scale-row', output === 'parts' && hasProblem);
   visible('linked-options', linked);
   visible('standalone-options', includesParts && !linked);
@@ -393,7 +422,7 @@ function updatePrint() {
   if (includesParts) {
     const packing = pack(page, scale, sets, layout, !linked && value('sizing') === 'pages' ? limit : Infinity);
     if (!packing) return show([], '用紙に収まりません。縮尺を小さくするか、配置を変更してください。', true);
-    packing.forEach((tiles, i) => pages.push(makeSheet(page, `パーツ ${i + 1}ページ`, tiles, scale, { guides }, ruler)));
+    packing.forEach((tiles, i) => pages.push(makeSheet(page, `パーツ ${i + 1}ページ`, tiles, scale, { guides, coloring }, ruler)));
   }
   const fewer = includesParts && linked && sets < numberOfSets;
   show(pages, `A4 ${pages.length}枚 ／ 小三角形の直角辺 ${(scale * Math.SQRT2).toFixed(2)} mm。${scaleNote}${fewer ? '　印刷するセット数が問題に必要な数を下回っています。' : ''}`, fewer);
@@ -412,10 +441,13 @@ on('open-print', 'click', openPrint);
 on('back', 'click', () => {
   visible('print-view', false);
   visible('editor-view', true);
+  renderBoard(project.pieces);
   visible('open-print', true);
   $('open-print').focus();
 });
-on('print-controls', 'input', updatePrint);
+on('print-controls', 'input', event => {
+  if (!event.target.closest('.piece-colors')) updatePrint();
+});
 on('pdf-save', 'click', savePdf);
 on('print', 'click', () => window.print());
 window.addEventListener('beforeprint', () => {

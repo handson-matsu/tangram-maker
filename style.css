@@ -59,8 +59,8 @@ main { max-width: 1370px; margin: auto; padding: 22px 20px 36px; }
 #board { display: block; width: 100%; height: clamp(320px, 53vh, 700px); touch-action: none; user-select: none; background: radial-gradient(#d4dfd8 1px, transparent 1px) 0 0 / 19px 19px; }
 #board [data-index] { cursor: grab; }
 #board [data-index]:active { cursor: grabbing; }
-#board .piece-outline { fill: white; stroke: #1f2522; stroke-width: 1.6px; stroke-linejoin: round; }
-#board .overlap { fill: #fff; stroke: #a33430; }
+#board .piece-outline { stroke: #1f2522; stroke-width: 1.6px; stroke-linejoin: round; }
+#board .overlap { stroke: #a33430; }
 #board .selected { stroke-width: 3px; }
 #board .selection { fill: none; stroke: #56866e; stroke-width: 6px; opacity: .65; }
 .empty { position: absolute; inset: 0; pointer-events: none; display: grid; place-content: center; text-align: center; gap: .35rem; color: #374b40; }
@@ -109,3 +109,6 @@ legend { padding-inline: 5px; font-weight: 700; }
     box-shadow: none;
   }
 }
+
+.piece-colors { display: grid; gap: 8px; }
+#editor-colors { margin-top: 14px; }
