@@ -245,11 +245,12 @@ function sheet(page, label, tiles, scale, options, ruler, headings = []) {
     `<text x="${page.x}" y="${y}" font-size="${size}" ${bold ? 'font-weight="700"' : ''}>${escapeText(text)}</text>`).join('');
   const marks = ruler ? `<path d="M${page.x} ${page.height - 13}h50m0 -1.5v3m-50 -3v3" stroke="#222" stroke-width=".28" fill="none"/>
     <text font-size="3" x="${page.x + 25}" y="${page.height - 15}" text-anchor="middle">50 mm</text>` : '';
-  return `<svg class="sheet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${page.width} ${page.height}"
-    width="${page.width}mm" height="${page.height}mm" style="--paper-width:${page.width}mm;--paper-height:${page.height}mm"
+  return `<div class="sheet-page" style="--paper-width:${page.width}mm;--paper-height:${page.height}mm">
+    <svg class="sheet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${page.width} ${page.height}"
+    width="${page.width}mm" height="${page.height}mm" preserveAspectRatio="xMinYMin slice"
     role="img" aria-label="${label}">
     ${lines}${tiles.map(({ x, y, pieces }) => `<g transform="translate(${x} ${y}) scale(${scale})">${artwork(pieces, options)}</g>`).join('')}${marks}
-    </svg>`;
+    </svg></div>`;
 }
 
 function updatePrint() {

@@ -77,7 +77,8 @@ legend { padding-inline: 5px; font-weight: 700; }
 #print-status { font-size: .86rem; }
 .preview-wrap { min-width: 0; }
 #sheets { display: grid; justify-items: center; gap: 16px; margin-top: 12px; }
-.sheet { display: block; width: min(100%, var(--paper-width)); height: auto; background: #fff; box-shadow: 0 3px 16px #23362920; }
+.sheet-page { width: min(100%, var(--paper-width)); }
+.sheet { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 3px 16px #23362920; }
 @media (max-width: 850px) {
   .editor, .print-layout { grid-template-columns: 235px minmax(0, 1fr); gap: 10px; }
   main { padding-inline: 10px; }
@@ -94,6 +95,14 @@ legend { padding-inline: 5px; font-weight: 700; }
   html, body { margin: 0; padding: 0; background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .masthead, #editor-view, .print-settings, .preview-wrap > h2 { display: none !important; }
   #app, main, #print-view, .preview-wrap, #sheets { display: block; margin: 0; padding: 0; max-width: none; }
-  .sheet { width: var(--paper-width); height: var(--paper-height); max-width: none; box-shadow: none; break-inside: avoid; }
-  .sheet + .sheet { break-before: page; }
+  /* Trim only the blank footer from the SVG viewport. Its full A4 width
+     and xMinYMin slice preserve the original 1 mm/unit scale. */
+  .sheet-page + .sheet-page { page-break-before: always; break-before: page; }
+  .sheet {
+    width: var(--paper-width);
+    height: calc(var(--paper-height) - 3mm);
+    max-width: none;
+    overflow: hidden;
+    box-shadow: none;
+  }
 }
